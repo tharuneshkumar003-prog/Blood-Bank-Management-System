@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Hospital Dashboard — LifeFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <h1 class="page-header__title">
+    Welcome, <span class="page-header__greeting">{{ hospital_name }}</span> 🏥
+  </h1>
+  <p class="page-header__subtitle">Manage blood requests and track their fulfilment status</p>
+</div>
+
+{# ── STATS ── #}
+{% set pending_count  = namespace(value=0) %}
+{% set approved_count = namespace(value=0) %}
+{% set rejected_count = namespace(value=0) %}
+{% for req in requests %}
+  {% if req.status == 'Pending'  %}{% set pending_count.value  = pending_count.value  + 1 %}{% endif %}
+  {% if req.status == 'Approved' %}{% set approved_count.value = approved_count.value + 1 %}{% endif %}
+  {% if req.status == 'Rejected' %}{% set rejected_count.value = rejected_count.value + 1 %}{% endif %}
+{% endfor %}
+
+<div class="grid grid--3 section-gap">
+  <div class="stat-card">
+    <div class="stat-card__bg-icon">⏳</div>
+    <div class="stat-card__label">Pending</div>
+    <div class="stat-card__value stat-card__value--warning">{{ pending_count.value }}</div>
+    <div class="stat-card__sub">Awaiting review</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card__bg-icon">✓</div>
+    <div class="stat-card__label">Approved</div>
+    <div class="stat-card__value stat-card__value--success">{{ approved_count.value }}</div>
+    <div class="stat-card__sub">Successfully fulfilled</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card__bg-icon">📋</div>
+    <div class="stat-card__label">Total Requests</div>
+    <div class="stat-card__value">{{ requests | length }}</div>
+    <div class="stat-card__sub">All time</div>
+  </div>
+</div>
+
+<div class="grid grid--2 section-gap" style="align-items:start;">
+
+  {# ── LEFT COL: REQUEST FORM + HOSPITAL PROFILE ── #}
+  <div>
+
+    {# HOSPITAL PROFILE CARD #}
+    <div class="card section-gap">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="card-title-icon">🏥</div>
+          Hospital Profile
+        </div>
+        <span class="badge badge--info">Verified Institution</span>
+      </div>
+      <div class="card-body">
+        <div class="d-flex items-center gap-3" style="margin-bottom:1.25rem;">
+          <div class="donor-avatar" style="border-radius:12px;font-size:26px;">🏥</div>
+          <div>
+            <div class="donor-name">{{ hospital_name }}</div>
+            <div class="donor-role-tag">Registered Blood Request Facility</div>
+          </div>
+        </div>
+        <div class="grid grid--2" style="gap:0.9rem;">
+          <div class="profile-stat">
+            <div class="profile-stat__label">Institution</div>
+            <div style="font-size:0.9rem;font-weight:600;color:var(--text-primary);margin-top:4px;line-height:1.4;">
+              {{ hospital_name }}
+            </div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Account Email</div>
+            <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;word-break:break-all;">
+              {{ hospital_email if hospital_email else '—' }}
+            </div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Contact</div>
+            <div style="font-size:0.9rem;font-weight:600;color:var(--text-primary);margin-top:4px;">
+              {{ hospital_contact if hospital_contact else '—' }}
+            </div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Total Requests</div>
+            <div class="profile-stat__value">{{ requests | length }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# BLOOD REQUEST FORM #}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="card-title-icon">📬</div>
+          New Blood Request
+        </div>
+      </div>
+      <div class="card-body">
+        <p class="text-secondary text-sm" style="margin-bottom:1.5rem;">
+          Submit a request on behalf of <strong class="text-primary">{{ hospital_name }}</strong>.
+          The admin will review and process it.
+        </p>
+        <form method="POST" action="/request_blood">
+          <div class="form-group">
+            <label class="form-label">Blood Group Required</label>
+            <select class="form-select" name="blood_group" required>
+              <option value="" disabled selected>Select blood group</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Volume Required (ml)</label>
+            <input class="form-input" type="number" name="volume"
+                   placeholder="e.g. 500" min="100" step="100" required>
+            <div class="form-hint">Minimum 100 ml. Standard unit = 500 ml.</div>
+          </div>
+          <button type="submit" class="btn btn--primary btn--full" style="margin-top:0.5rem;">
+            Submit Blood Request
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  {# ── RIGHT COL: PROCESS STEPS ── #}
+  <div class="info-panel">
+    <div class="info-panel__heading">How Requests Work</div>
+    <div class="step-list">
+      <div class="step-item">
+        <div class="step-item__num step-item__num--crimson">1</div>
+        <div>
+          <div class="step-item__title">Submit Request</div>
+          <div class="step-item__desc">Select blood group and volume needed</div>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-item__num step-item__num--warning">2</div>
+        <div>
+          <div class="step-item__title">Admin Review</div>
+          <div class="step-item__desc">Admin checks available stock levels</div>
+        </div>
+      </div>
+      <div class="step-item">
+        <div class="step-item__num step-item__num--success">3</div>
+        <div>
+          <div class="step-item__title">Approval &amp; Dispatch</div>
+          <div class="step-item__desc">Blood is allocated from inventory</div>
+        </div>
+      </div>
+    </div>
+
+    {# Rare type alert notice #}
+    <div style="margin-top:1.5rem;padding:1rem;background:rgba(192,21,42,0.07);border:1px solid var(--border-accent);border-radius:var(--r-md);">
+      <div style="font-size:0.7rem;font-weight:700;color:var(--crimson-light);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">
+        🚨 Rare Blood Type Alert
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-secondary);margin:0;line-height:1.55;">
+        Requesting <strong class="text-primary">AB−, B−, A−, or O−</strong> automatically
+        triggers an emergency email alert to all eligible donors with that blood type.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+{# ── REQUEST HISTORY ── #}
+<div class="section-gap">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">🗂</div>
+        Request History — {{ hospital_name }}
+      </div>
+    </div>
+    <div class="table-wrap">
+      {% if requests %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Hospital</th>
+            <th>Blood Group</th>
+            <th>Volume</th>
+            <th>Date Submitted</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requests %}
+          <tr>
+            <td class="td--mono">#{{ req.request_id }}</td>
+            <td class="td--primary">{{ hospital_name }}</td>
+            <td>
+              <span class="blood-badge--sm">{{ req.blood_group }}</span>
+              {% if req.blood_group in ['AB-','B-','A-','O-'] %}
+              <span class="badge badge--rejected" style="margin-left:5px;font-size:.6rem;">Rare</span>
+              {% endif %}
+            </td>
+            <td>{{ req.quantity_needed_ml }} ml</td>
+            <td class="td--sm">
+              {% if req.request_date %}{{ req.request_date.strftime('%d %b %Y, %H:%M') }}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if req.status == 'Pending' %}
+                <span class="badge badge--pending">⏳ Pending</span>
+              {% elif req.status == 'Approved' %}
+                <span class="badge badge--approved">✓ Approved</span>
+              {% elif req.status == 'Rejected' %}
+                <span class="badge badge--rejected">✕ Rejected</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">📋</div>
+        <div class="empty-state__title">No requests yet</div>
+        <p class="empty-state__text">Use the form above to submit your first blood request.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

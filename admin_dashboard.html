@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — LifeFlow{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <h1 class="page-header__title">
+    Good day, <span class="page-header__greeting">{{ name }}</span> 👋
+  </h1>
+  <p class="page-header__subtitle">
+    ML-powered demand forecasts, live inventory, and hospital requests
+  </p>
+</div>
+
+{# ── CRITICAL SHORTAGE ALERT BANNER ── #}
+{% if forecast and forecast.predicted_shortage > 0 %}
+<div class="alert-banner section-gap">
+  <div class="alert-banner__icon">🚨</div>
+  <div>
+    <div class="alert-banner__label">Critical ML Shortage Forecast</div>
+    <p class="alert-banner__text">
+      Blood group <strong>{{ forecast.blood_group }}</strong> is projected to face a deficit of
+      <strong>{{ forecast.predicted_shortage }} ml</strong> this week.
+      Stock: <strong>{{ forecast.current_stock }} ml</strong> ·
+      Predicted demand: <strong>{{ forecast.predicted_demand }} ml</strong> ·
+      Trend:
+      {% if forecast.trend == 'rising' %}<strong style="color:var(--error);">↑ Rising</strong>
+      {% elif forecast.trend == 'falling' %}<strong style="color:var(--success);">↓ Falling</strong>
+      {% else %}<strong>→ Stable</strong>{% endif %}
+    </p>
+  </div>
+</div>
+{% endif %}
+
+
+{# ════════════════════════════════════════════════════════
+   FEATURE 1 — ML DEMAND PREDICTION TABLE
+════════════════════════════════════════════════════════ #}
+<div class="section-gap">
+  <div class="card card--accent">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">🤖</div>
+        ML Demand Forecast — Next 7 Days
+      </div>
+      <span class="badge badge--info">Linear Regression · 30-Day Training Window</span>
+    </div>
+    <div class="card-body">
+      <p class="text-secondary text-sm mb-3">
+        Powered by <strong class="text-primary">scikit-learn LinearRegression</strong>.
+        Each blood group gets its own model trained on 30 days of hospital request history.
+        Predictions show expected demand vs. current stock for the coming week.
+      </p>
+
+      {% if ml_predictions %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Blood Group</th>
+              <th>Current Stock</th>
+              <th>Predicted 7-Day Demand</th>
+              <th>Projected Shortage</th>
+              <th>Demand Trend</th>
+              <th>Risk Level</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in ml_predictions %}
+            <tr>
+              <td>
+                <span class="blood-badge--sm">{{ p.blood_group }}</span>
+                {% if p.blood_group in ['AB-','B-','A-','O-'] %}
+                <span class="badge badge--rejected" style="margin-left:6px;font-size:.6rem;">Rare</span>
+                {% endif %}
+              </td>
+              <td class="td--primary">{{ "{:,}".format(p.current_stock) }} ml</td>
+              <td>{{ "{:,}".format(p.predicted_demand) }} ml</td>
+              <td>
+                {% if p.predicted_shortage > 0 %}
+                  <strong style="color:var(--error);">
+                    ↯ {{ "{:,}".format(p.predicted_shortage) }} ml
+                  </strong>
+                {% else %}
+                  <span style="color:var(--success);">✓ Sufficient</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if p.trend == 'rising' %}
+                  <span style="color:var(--error);font-weight:600;">↑ Rising</span>
+                {% elif p.trend == 'falling' %}
+                  <span style="color:var(--success);font-weight:600;">↓ Falling</span>
+                {% else %}
+                  <span style="color:var(--text-muted);">→ Stable</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if p.predicted_shortage > 1000 %}
+                  <span class="badge badge--rejected">🔴 HIGH</span>
+                {% elif p.predicted_shortage > 0 %}
+                  <span class="badge badge--pending">🟡 MEDIUM</span>
+                {% else %}
+                  <span class="badge badge--approved">🟢 OK</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {# Legend bar #}
+      <div class="d-flex gap-3 mt-2" style="flex-wrap:wrap;">
+        <span class="text-xs text-muted">
+          <span style="color:var(--error);">🔴 HIGH</span> = shortage &gt;1000 ml
+        </span>
+        <span class="text-xs text-muted">
+          <span style="color:var(--warning);">🟡 MEDIUM</span> = shortage 1–1000 ml
+        </span>
+        <span class="text-xs text-muted">
+          <span style="color:var(--success);">🟢 OK</span> = stock sufficient
+        </span>
+        <span class="text-xs text-muted">
+          <span style="color:var(--error);">↑ Rising</span> = demand growing rapidly
+        </span>
+      </div>
+
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">📊</div>
+        <div class="empty-state__title">Insufficient Training Data</div>
+        <p class="empty-state__text">
+          Need at least 3 days of hospital request history per blood group
+          to train the regression model.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+
+{# ════════════════════════════════════════════════════════
+   LIVE INVENTORY + PDF BUTTON (Feature 3 trigger)
+════════════════════════════════════════════════════════ #}
+<div class="section-gap">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">🩸</div>
+        Live Blood Inventory
+      </div>
+
+      {# ── FEATURE 3: PDF DOWNLOAD BUTTON ── #}
+      <a href="/download_report" class="btn btn--secondary btn--sm">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Download PDF Report
+      </a>
+    </div>
+
+    <div class="card-body">
+      {# Inventory grid #}
+      <div class="grid grid--4" style="margin-bottom:1.5rem;">
+        {% for item in inventory %}
+        {% set pct = (item.quantity_ml / 5000 * 100) %}
+        {% set pct = pct if pct <= 100 else 100 %}
+        <div class="stat-card">
+          <div class="stat-card__bg-icon">🩸</div>
+          <div class="d-flex items-center justify-between mb-2">
+            <div class="blood-badge">{{ item.blood_group }}</div>
+            <span class="text-xs text-muted">
+              {% if item.quantity_ml < 500 %}⚠ Low
+              {% elif item.quantity_ml > 3000 %}✓ Good
+              {% else %}~ OK{% endif %}
+            </span>
+          </div>
+          <div class="stat-card__label">Available</div>
+          <div class="stat-card__value">{{ item.quantity_ml }}</div>
+          <div class="stat-card__sub">millilitres</div>
+          <div class="progress-bar">
+            <div class="progress-bar__fill
+              {% if item.quantity_ml < 500 %}progress-bar__fill--low
+              {% elif item.quantity_ml > 3000 %}progress-bar__fill--high
+              {% else %}progress-bar__fill--medium{% endif %}"
+              style="width:{{ pct }}%;">
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <p class="text-muted">No inventory data.</p>
+        {% endfor %}
+      </div>
+
+      {# Update stock form #}
+      <div class="stock-panel">
+        <div class="stock-panel__label">Update Stock</div>
+        <form method="POST" action="/update_stock">
+          <div class="form-inline">
+            <div class="form-group">
+              <label class="form-label">Blood Group</label>
+              <select class="form-select input-sm" name="blood_group" style="width:118px;" required>
+                <option value="" disabled selected>Select</option>
+                {% for item in inventory %}
+                <option value="{{ item.blood_group }}">{{ item.blood_group }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Action</label>
+              <select class="form-select input-sm" name="action" style="width:148px;" required>
+                <option value="add">+ Add Stock</option>
+                <option value="subtract">- Remove Stock</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Volume (ml)</label>
+              <input class="form-input input-sm" type="number" name="volume"
+                     placeholder="e.g. 500" min="1" style="width:138px;" required>
+            </div>
+            <button type="submit" class="btn btn--primary btn--sm">Update Inventory</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+{# ── PENDING REQUESTS ── #}
+<div class="section-gap">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">📋</div>
+        Pending Hospital Requests
+      </div>
+      <span class="badge badge--pending">{{ requests | length }} Pending</span>
+    </div>
+    <div class="table-wrap">
+      {% if requests %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Hospital</th>
+            <th>Blood Group</th>
+            <th>Volume Needed</th>
+            <th>Request Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requests %}
+          <tr>
+            <td class="td--mono">#{{ req.request_id }}</td>
+            <td class="td--primary">{{ req.hospital_name }}</td>
+            <td>
+              <span class="blood-badge--sm">{{ req.blood_group }}</span>
+              {% if req.blood_group in ['AB-','B-','A-','O-'] %}
+              <span class="badge badge--rejected" style="margin-left:5px;font-size:.6rem;">Rare</span>
+              {% endif %}
+            </td>
+            <td>{{ req.quantity_needed_ml }} ml</td>
+            <td class="td--sm">
+              {% if req.request_date %}{{ req.request_date.strftime('%d %b %Y, %H:%M') }}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              <div class="d-inline-flex gap-1">
+                <form method="POST" action="/process_request" style="display:inline;">
+                  <input type="hidden" name="request_id"  value="{{ req.request_id }}">
+                  <input type="hidden" name="action"      value="approve">
+                  <input type="hidden" name="blood_group" value="{{ req.blood_group }}">
+                  <input type="hidden" name="volume"      value="{{ req.quantity_needed_ml }}">
+                  <button type="submit" class="btn btn--success btn--sm">✓ Approve</button>
+                </form>
+                <form method="POST" action="/process_request" style="display:inline;">
+                  <input type="hidden" name="request_id" value="{{ req.request_id }}">
+                  <input type="hidden" name="action"     value="reject">
+                  <button type="submit" class="btn btn--danger btn--sm">✕ Reject</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">📭</div>
+        <div class="empty-state__title">No pending requests</div>
+        <p class="empty-state__text">All hospital requests have been processed.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+
+{# ── REGISTERED DONORS ── #}
+<div class="section-gap">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">👥</div>
+        Registered Donors
+      </div>
+      <span class="badge badge--neutral">{{ donors | length }} total</span>
+    </div>
+    <div class="table-wrap">
+      {% if donors %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Contact</th>
+            <th>Blood Group</th>
+            <th>Age</th>
+            <th>Weight</th>
+            <th>Last Donation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for donor in donors %}
+          <tr>
+            <td class="td--primary">{{ donor.name }}</td>
+            <td>{{ donor.email }}</td>
+            <td>{{ donor.contact_number if donor.contact_number else '—' }}</td>
+            <td><span class="blood-badge--sm">{{ donor.blood_group }}</span></td>
+            <td>{{ donor.age }} yrs</td>
+            <td>{{ donor.weight }} kg</td>
+            <td class="td--sm">
+              {% if donor.last_donation_date %}{{ donor.last_donation_date }}
+              {% else %}<span class="text-muted">Never donated</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">🫀</div>
+        <div class="empty-state__title">No donors registered</div>
+        <p class="empty-state__text">Registered donors will appear here.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ── REGISTERED HOSPITALS ── #}
+<div class="section-gap">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">🏥</div>
+        Registered Hospitals
+      </div>
+      <span class="badge badge--info">{{ hospitals | length }} institutions</span>
+    </div>
+    <div class="table-wrap">
+      {% if hospitals %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Hospital Name</th>
+            <th>Email</th>
+            <th>Contact</th>
+            <th>Registered</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in hospitals %}
+          <tr>
+            <td class="td--primary">
+              <span style="margin-right:8px;">🏥</span>{{ h.hospital_name }}
+            </td>
+            <td>{{ h.email }}</td>
+            <td>{{ h.contact_number if h.contact_number else '—' }}</td>
+            <td class="td--sm">
+              —
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">🏥</div>
+        <div class="empty-state__title">No hospitals registered</div>
+        <p class="empty-state__text">Hospitals will appear here once they create accounts.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,645 @@
+{% extends "base.html" %}
+{% block title %}Donor Dashboard — LifeFlow{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-header__title">Hello, <span class="page-header__greeting">{{ name }}</span> 🫀</h1>
+  <p class="page-header__subtitle">Track your donations and help save lives</p>
+</div>
+
+{# ════ TOP STATS ROW ════ #}
+<div class="grid grid--3 section-gap">
+
+  <div class="stat-card">
+    <div class="stat-card__bg-icon">🩸</div>
+    <div class="stat-card__label">Blood Group</div>
+    {% if donor_info %}
+    <div class="blood-badge" style="margin-top:8px;font-size:1.4rem;width:60px;height:60px;">
+      {{ donor_info.blood_group }}
+    </div>
+    {% else %}
+    <div class="stat-card__value">—</div>
+    {% endif %}
+    <div class="stat-card__sub">Your type</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__bg-icon">💉</div>
+    <div class="stat-card__label">Last Donation</div>
+    <div class="stat-card__value" style="font-size:1.05rem;margin-top:8px;">
+      {% if last_donation_date %}
+        {{ last_donation_date.strftime('%d %b %Y') }}
+      {% else %}
+        <span class="text-muted fw-400" style="font-size:0.9rem;">Never donated</span>
+      {% endif %}
+    </div>
+    <div class="stat-card__sub">Date of last donation</div>
+  </div>
+
+  <div class="stat-card"
+       style="{% if is_eligible %}border-color:var(--success);box-shadow:0 0 0 1px var(--success),var(--shadow-card);{% else %}border-color:var(--warning);{% endif %}">
+    <div class="stat-card__bg-icon">{% if is_eligible %}✅{% else %}⏳{% endif %}</div>
+    <div class="stat-card__label">Donation Status</div>
+    {% if is_eligible %}
+      <div style="margin-top:10px;">
+        <span style="display:inline-flex;align-items:center;gap:7px;
+                     background:rgba(27,184,106,0.15);border:1px solid var(--success);
+                     border-radius:999px;padding:6px 16px;
+                     font-size:0.82rem;font-weight:700;color:var(--success);">
+          <span style="width:8px;height:8px;background:var(--success);border-radius:50%;
+                       animation:breathe 1.8s ease-in-out infinite;display:inline-block;"></span>
+          Ready to Donate!
+        </span>
+      </div>
+      <div class="stat-card__sub" style="margin-top:8px;">You are fully eligible</div>
+    {% else %}
+      <div class="stat-card__value stat-card__value--warning" style="font-size:1.6rem;margin-top:6px;">
+        {{ days_remaining }}
+      </div>
+      <div class="stat-card__sub">days until eligible</div>
+    {% endif %}
+  </div>
+
+</div>
+
+{# ════ ELIGIBILITY TRACKER ════ #}
+<div class="section-gap">
+  <div class="card" style="{% if is_eligible %}border-color:var(--success);{% endif %}">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">🎯</div>
+        Donation Eligibility Tracker
+      </div>
+      {% if is_eligible %}
+        <span class="badge badge--approved">✓ Eligible Now</span>
+      {% else %}
+        <span class="badge badge--pending">
+          Next: {{ eligible_date.strftime('%d %b %Y') if eligible_date else '—' }}
+        </span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      <div style="display:flex;align-items:center;gap:2.5rem;flex-wrap:wrap;">
+
+        {# SVG Circular Progress Ring #}
+        <div style="flex-shrink:0;position:relative;width:160px;height:160px;">
+          <svg width="160" height="160" style="transform:rotate(-90deg);">
+            <circle cx="80" cy="80" r="68" fill="none"
+                    stroke="rgba(255,255,255,0.06)" stroke-width="12"/>
+            <circle cx="80" cy="80" r="68" fill="none"
+                    stroke="{% if is_eligible %}#1BB86A{% else %}#F0970A{% endif %}"
+                    stroke-width="12" stroke-linecap="round"
+                    stroke-dasharray="427"
+                    stroke-dashoffset="{{ (427 * (100 - progress) / 100) | int }}"
+                    style="transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;
+                      align-items:center;justify-content:center;text-align:center;">
+            {% if is_eligible %}
+              <div style="font-size:2rem;">✅</div>
+              <div style="font-size:0.68rem;font-weight:700;color:var(--success);
+                          text-transform:uppercase;letter-spacing:.07em;margin-top:5px;">Ready!</div>
+            {% else %}
+              <div style="font-size:2rem;font-weight:800;color:var(--text-primary);line-height:1;">
+                {{ days_remaining }}
+              </div>
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;
+                          letter-spacing:.06em;margin-top:3px;">days left</div>
+              <div style="font-size:0.75rem;font-weight:700;color:var(--warning);margin-top:4px;">
+                {{ progress }}%
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {# Text info beside ring #}
+        <div style="flex:1;min-width:200px;">
+          {% if is_eligible %}
+            <div style="font-size:1.25rem;font-weight:700;color:var(--success);margin-bottom:8px;">
+              🎉 You're Ready to Donate!
+            </div>
+            <p style="color:var(--text-secondary);font-size:0.88rem;line-height:1.65;margin:0 0 16px;">
+              {% if last_donation_date %}
+                Your last donation was on
+                <strong class="text-primary">{{ last_donation_date.strftime('%d %b %Y') }}</strong>.
+                The 56-day recovery period is complete — your body is fully replenished.
+              {% else %}
+                You have never donated before. You are fully eligible to make your first
+                life-saving donation today!
+              {% endif %}
+            </p>
+            <div style="display:inline-flex;align-items:center;gap:8px;
+                        background:rgba(27,184,106,0.1);border:1px solid rgba(27,184,106,0.3);
+                        border-radius:10px;padding:10px 18px;">
+              <span>💚</span>
+              <span style="font-size:0.82rem;color:var(--success);font-weight:600;">
+                Every donation saves up to 3 lives
+              </span>
+            </div>
+          {% else %}
+            <div style="font-size:1.05rem;font-weight:700;color:var(--text-primary);margin-bottom:10px;">
+              Recovery Period in Progress
+            </div>
+            <p style="color:var(--text-secondary);font-size:0.88rem;line-height:1.65;margin:0 0 14px;">
+              Your last donation was on
+              <strong class="text-primary">{{ last_donation_date.strftime('%d %b %Y') if last_donation_date else '—' }}</strong>.
+              Medical waiting period is <strong class="text-primary">56 days</strong> to allow your
+              body to fully replenish red blood cells.
+            </p>
+
+            {# Progress bar timeline #}
+            <div style="margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;
+                          color:var(--text-muted);margin-bottom:6px;">
+                <span>{{ last_donation_date.strftime('%d %b') if last_donation_date else '' }}</span>
+                <span style="color:var(--warning);font-weight:600;">{{ progress }}% recovered</span>
+                <span style="color:var(--success);">{{ eligible_date.strftime('%d %b %Y') if eligible_date else '' }}</span>
+              </div>
+              <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;">
+                <div style="height:100%;width:{{ progress }}%;border-radius:999px;
+                            background:linear-gradient(90deg,var(--crimson),var(--warning));
+                            transition:width 1.2s ease;"></div>
+              </div>
+            </div>
+
+            {# Live countdown #}
+            <div style="background:rgba(240,151,10,0.08);border:1px solid rgba(240,151,10,0.25);
+                        border-radius:10px;padding:12px 16px;
+                        display:inline-flex;align-items:center;gap:12px;">
+              <span style="font-size:1.3rem;">⏱</span>
+              <div>
+                <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;
+                            letter-spacing:.07em;margin-bottom:2px;">Live Countdown</div>
+                <div style="font-size:1rem;font-weight:700;color:var(--warning);
+                            font-variant-numeric:tabular-nums;"
+                     id="live-timer">Calculating...</div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ════ MAIN GRID — Profile / Log / History / Guidelines ════ #}
+<div class="grid grid--2 section-gap" style="align-items:start;">
+
+  {# LEFT — Profile + Log Donation #}
+  <div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">👤</div>Donor Profile</div>
+      </div>
+      <div class="card-body">
+        {% if donor_info %}
+        <div class="d-flex items-center gap-3" style="margin-bottom:1.5rem;">
+          <div class="donor-avatar">🩸</div>
+          <div>
+            <div class="donor-name">{{ name }}</div>
+            <div class="donor-role-tag">Registered Blood Donor</div>
+          </div>
+        </div>
+        <div class="grid grid--2" style="gap:0.9rem;">
+          <div class="profile-stat">
+            <div class="profile-stat__label">Blood Group</div>
+            <div class="blood-badge" style="margin-top:6px;">{{ donor_info.blood_group }}</div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Age</div>
+            <div class="profile-stat__value">{{ donor_info.age }}<span class="profile-stat__unit">yrs</span></div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Weight</div>
+            <div class="profile-stat__value">{{ donor_info.weight }}<span class="profile-stat__unit">kg</span></div>
+          </div>
+          <div class="profile-stat">
+            <div class="profile-stat__label">Last Donation</div>
+            <div style="font-size:0.9rem;font-weight:600;color:var(--text-primary);margin-top:4px;">
+              {% if last_donation_date %}{{ last_donation_date.strftime('%d %b %Y') }}
+              {% else %}<span class="text-muted fw-400">No donation yet</span>{% endif %}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-state__icon">🫀</div>
+          <p class="empty-state__text">Donor profile not found.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">💉</div>Log a Donation</div>
+      </div>
+      <div class="card-body">
+        {% if not is_eligible and last_donation_date %}
+        <div class="form-alert form-alert--error" style="margin-bottom:1rem;">
+          <span class="form-alert__icon">⚠</span>
+          Not yet eligible — wait <strong>{{ days_remaining }} more day{{ 's' if days_remaining != 1 else '' }}</strong>
+          (until {{ eligible_date.strftime('%d %b %Y') }}).
+        </div>
+        {% endif %}
+        <p class="text-secondary text-sm" style="margin-bottom:1.25rem;">
+          Each donation contributes <strong class="text-primary">500ml</strong> to the blood bank inventory.
+        </p>
+        <form method="POST" action="/log_donation">
+          <div class="form-group">
+            <label class="form-label">Confirm Your Blood Group</label>
+            <select class="form-select" name="blood_group" required
+                    {% if not is_eligible and last_donation_date %}disabled{% endif %}>
+              <option value="" disabled selected>Select blood group</option>
+              {% if donor_info %}
+              <option value="{{ donor_info.blood_group }}" selected>{{ donor_info.blood_group }} (your group)</option>
+              {% endif %}
+              <option value="A+">A+</option><option value="A-">A-</option>
+              <option value="B+">B+</option><option value="B-">B-</option>
+              <option value="AB+">AB+</option><option value="AB-">AB-</option>
+              <option value="O+">O+</option><option value="O-">O-</option>
+            </select>
+          </div>
+          <button type="submit"
+                  class="btn btn--full {% if is_eligible or not last_donation_date %}btn--primary{% else %}btn--ghost{% endif %}"
+                  {% if not is_eligible and last_donation_date %}disabled{% endif %}>
+            {% if is_eligible or not last_donation_date %}
+              🩸 Record Donation (+500ml)
+            {% else %}
+              🔒 Not Yet Eligible ({{ days_remaining }} days)
+            {% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# RIGHT — Donation History + Guidelines #}
+  <div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-header">
+        <div class="card-title"><div class="card-title-icon">📅</div>Donation History</div>
+      </div>
+      <div class="card-body">
+        {% if last_donation_date %}
+
+          {# Timeline #}
+          <div style="position:relative;padding-left:28px;">
+            <div style="position:absolute;left:8px;top:20px;bottom:24px;
+                        width:2px;background:rgba(192,21,42,0.2);border-radius:2px;"></div>
+
+            <div style="position:relative;margin-bottom:20px;">
+              <div style="position:absolute;left:-24px;top:5px;
+                          width:14px;height:14px;border-radius:50%;background:var(--crimson);
+                          box-shadow:0 0 0 3px rgba(192,21,42,0.2);"></div>
+              <div style="background:var(--bg-elevated);border:1px solid var(--border);
+                          border-radius:10px;padding:14px 16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;
+                            flex-wrap:wrap;gap:8px;">
+                  <div>
+                    <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;
+                                letter-spacing:.06em;margin-bottom:3px;">Most Recent Donation</div>
+                    <div style="font-size:0.98rem;font-weight:700;color:var(--text-primary);">
+                      {{ last_donation_date.strftime('%A, %d %B %Y') }}
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-size:1.1rem;font-weight:800;color:var(--crimson);">500 ml</div>
+                    <span class="badge badge--approved" style="font-size:0.65rem;">🩸 Donated</span>
+                  </div>
+                </div>
+                <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);
+                            display:flex;gap:16px;flex-wrap:wrap;">
+                  <div style="font-size:0.78rem;color:var(--text-muted);">
+                    Blood Group:
+                    <strong class="text-primary">{{ donor_info.blood_group if donor_info else '—' }}</strong>
+                  </div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">
+                    Next eligible:
+                    <strong style="color:{% if is_eligible %}var(--success){% else %}var(--warning){% endif %};">
+                      {% if is_eligible %}Now ✓{% else %}{{ eligible_date.strftime('%d %b %Y') }}{% endif %}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="position:relative;">
+              <div style="position:absolute;left:-20px;top:4px;
+                          width:8px;height:8px;border-radius:50%;background:var(--border);"></div>
+              <div style="font-size:0.78rem;color:var(--text-muted);padding-left:4px;">
+                Donor account created
+              </div>
+            </div>
+          </div>
+
+          {# Lifetime impact #}
+          <div style="margin-top:1.25rem;padding:14px 16px;
+                      background:rgba(192,21,42,0.06);border:1px solid var(--border-accent);
+                      border-radius:10px;display:flex;gap:24px;flex-wrap:wrap;justify-content:center;">
+            <div style="text-align:center;">
+              <div style="font-size:1.4rem;font-weight:800;color:var(--crimson);">1</div>
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;
+                          letter-spacing:.05em;">Donations</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:1.4rem;font-weight:800;color:var(--crimson);">500 ml</div>
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;
+                          letter-spacing:.05em;">Total Given</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:1.4rem;font-weight:800;color:var(--success);">3</div>
+              <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;
+                          letter-spacing:.05em;">Lives Saved</div>
+            </div>
+          </div>
+
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-state__icon">📋</div>
+            <div class="empty-state__title">No donations yet</div>
+            <p class="empty-state__text">
+              Your donation history will appear here after your first donation.
+              You are currently eligible — log your first donation today!
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <div class="info-panel__heading">Donation Guidelines</div>
+      <div class="check-list">
+        <div class="check-item">
+          <span class="check-item__icon">✓</span>
+          <span>Wait at least <strong>56 days</strong> between whole blood donations</span>
+        </div>
+        <div class="check-item">
+          <span class="check-item__icon">✓</span>
+          <span>Stay well-hydrated before and after donating</span>
+        </div>
+        <div class="check-item">
+          <span class="check-item__icon">✓</span>
+          <span>Eat a healthy meal at least 2 hours before donation</span>
+        </div>
+        <div class="check-item">
+          <span class="check-item__icon">✓</span>
+          <span>Rest for 10–15 minutes after donation</span>
+        </div>
+        <div class="check-item">
+          <span class="check-item__icon">✓</span>
+          <span>Avoid strenuous exercise for 24 hours after donating</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{# Live countdown JS — only injected when donor is NOT yet eligible #}
+{% if not is_eligible and eligible_date %}
+<script>
+  const eligibleDate = new Date("{{ eligible_date.strftime('%Y-%m-%d') }}T00:00:00");
+  const el = document.getElementById('live-timer');
+
+  function tick() {
+    const diff = eligibleDate - new Date();
+    if (diff <= 0) {
+      el.textContent = "Eligible now! 🎉";
+      el.style.color  = "var(--success)";
+      return;
+    }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000)  / 60000);
+    const s = Math.floor((diff % 60000)    / 1000);
+    const p = n => String(n).padStart(2,'0');
+    el.textContent = `${d}d  ${p(h)}h  ${p(m)}m  ${p(s)}s`;
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+{% endif %}
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <div class="card-title-icon">📍</div>
+        Nearby Blood Banks &amp; Hospitals
+      </div>
+      <span class="badge badge--info" id="location-badge">Detecting location...</span>
+    </div>
+    <div class="card-body">
+
+      {# ── Top row: Map + Registered hospitals list ── #}
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:1.5rem;align-items:start;">
+
+        {# Google Maps embed — updates dynamically via JS #}
+        <div style="position:relative;border-radius:12px;overflow:hidden;
+                    border:1px solid var(--border);background:var(--bg-elevated);min-height:340px;">
+
+          {# Loading placeholder shown until location is obtained #}
+          <div id="map-placeholder"
+               style="display:flex;flex-direction:column;align-items:center;justify-content:center;
+                      height:340px;gap:12px;">
+            <div style="font-size:2.5rem;">📍</div>
+            <div style="font-size:0.85rem;color:var(--text-muted);text-align:center;max-width:220px;line-height:1.6;">
+              Allow location access to see hospitals near you on the map
+            </div>
+            <button onclick="requestLocation()"
+                    class="btn btn--primary btn--sm" style="margin-top:6px;">
+              📍 Enable Location
+            </button>
+          </div>
+
+          {# Actual map iframe — hidden until we have coords #}
+          <iframe id="map-iframe"
+                  style="display:none;width:100%;height:340px;border:none;"
+                  loading="lazy"
+                  referrerpolicy="no-referrer-when-downgrade"
+                  allowfullscreen>
+          </iframe>
+
+          {# "Open in Google Maps" link #}
+          <a id="open-maps-link" href="#" target="_blank"
+             style="display:none;position:absolute;bottom:10px;right:10px;
+                    background:rgba(13,13,15,0.85);backdrop-filter:blur(8px);
+                    border:1px solid var(--border);border-radius:8px;
+                    padding:6px 12px;font-size:0.75rem;color:var(--text-secondary);
+                    text-decoration:none;transition:all .2s;">
+            🗺 Open in Google Maps ↗
+          </a>
+        </div>
+
+        {# Registered hospitals list from DB #}
+        <div>
+          <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);
+                      text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px;">
+            Registered Hospitals
+          </div>
+
+          {% if nearby_hospitals %}
+            {% for h in nearby_hospitals %}
+            <div style="background:var(--bg-elevated);border:1px solid var(--border);
+                        border-radius:10px;padding:13px 15px;margin-bottom:10px;
+                        transition:border-color .2s;"
+                 onmouseover="this.style.borderColor='var(--border-accent)'"
+                 onmouseout="this.style.borderColor='var(--border)'">
+              <div style="display:flex;align-items:flex-start;gap:10px;">
+                <div style="width:34px;height:34px;border-radius:8px;flex-shrink:0;
+                            background:rgba(192,21,42,0.1);border:1px solid var(--border-accent);
+                            display:flex;align-items:center;justify-content:center;font-size:1rem;">
+                  🏥
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:0.88rem;font-weight:700;color:var(--text-primary);
+                              white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    {{ h.hospital_name }}
+                  </div>
+                  {% if h.contact_number %}
+                  <div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px;">
+                    📞 {{ h.contact_number }}
+                  </div>
+                  {% endif %}
+                  {% if h.email %}
+                  <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;
+                              white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                    ✉ {{ h.email }}
+                  </div>
+                  {% endif %}
+                  {# Search this hospital on the map #}
+                  <button onclick="searchHospital('{{ h.hospital_name | replace("'", "\\'") }}')"
+                          style="margin-top:8px;background:none;border:1px solid var(--border-accent);
+                                 border-radius:6px;padding:3px 10px;font-size:0.72rem;
+                                 color:var(--crimson-light);cursor:pointer;
+                                 transition:all .15s;"
+                          onmouseover="this.style.background='rgba(192,21,42,0.1)'"
+                          onmouseout="this.style.background='none'">
+                    📍 Find on Map
+                  </button>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div style="text-align:center;padding:24px 16px;color:var(--text-muted);font-size:0.85rem;">
+              No registered hospitals yet.
+            </div>
+          {% endif %}
+
+          {# Search any hospital by name #}
+          <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+            <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);
+                        text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">
+              Search Any Location
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input id="custom-search" type="text"
+                     placeholder="e.g. blood bank near me"
+                     style="flex:1;background:var(--bg-elevated);border:1px solid var(--border);
+                            border-radius:8px;padding:8px 12px;font-size:0.82rem;
+                            color:var(--text-primary);outline:none;
+                            transition:border-color .2s;"
+                     onfocus="this.style.borderColor='var(--crimson)'"
+                     onblur="this.style.borderColor='var(--border)'"
+                     onkeydown="if(event.key==='Enter') searchCustom()">
+              <button onclick="searchCustom()"
+                      class="btn btn--primary btn--sm">Go</button>
+            </div>
+          </div>
+        </div>
+
+      </div>{# /grid #}
+
+      {# Location error message #}
+      <div id="location-error"
+           style="display:none;margin-top:1rem;padding:12px 16px;
+                  background:rgba(240,151,10,0.08);border:1px solid rgba(240,151,10,0.25);
+                  border-radius:8px;font-size:0.83rem;color:var(--warning);">
+        ⚠ Location access was denied. The map will still work — use the search box above
+        to find hospitals near your city or address.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{# ════ NEARBY HOSPITALS JAVASCRIPT ════
+   Uses browser Geolocation API to get lat/lng,
+   then builds a Google Maps embed URL for "blood bank near [lat,lng]"
+════ #}
+<script>
+  let userLat = null, userLng = null;
+
+  // Auto-request location on page load
+  window.addEventListener('DOMContentLoaded', () => {
+    requestLocation();
+  });
+
+  function requestLocation() {
+    if (!navigator.geolocation) {
+      showMapFallback();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        userLat = pos.coords.latitude.toFixed(6);
+        userLng = pos.coords.longitude.toFixed(6);
+        loadMap(`blood bank near ${userLat},${userLng}`);
+        document.getElementById('location-badge').textContent = '📍 Location found';
+        document.getElementById('location-badge').style.background = 'rgba(27,184,106,0.15)';
+        document.getElementById('location-badge').style.color = 'var(--success)';
+        document.getElementById('location-badge').style.borderColor = 'rgba(27,184,106,0.3)';
+      },
+      err => {
+        document.getElementById('location-error').style.display = 'block';
+        document.getElementById('location-badge').textContent = '⚠ Location denied';
+        showMapFallback();
+      },
+      { timeout: 8000, enableHighAccuracy: true }
+    );
+  }
+
+  function loadMap(query) {
+    const encoded = encodeURIComponent(query);
+    // Google Maps Embed — search mode (no API key needed for basic embed)
+    const src = `https://maps.google.com/maps?q=${encoded}&output=embed&z=13`;
+    const iframe = document.getElementById('map-iframe');
+    const placeholder = document.getElementById('map-placeholder');
+    const mapsLink = document.getElementById('open-maps-link');
+
+    iframe.src = src;
+    iframe.style.display = 'block';
+    placeholder.style.display = 'none';
+
+    // "Open in Google Maps" full link
+    mapsLink.href = `https://www.google.com/maps/search/${encoded}`;
+    mapsLink.style.display = 'block';
+  }
+
+  function showMapFallback() {
+    // Default: search blood banks generically
+    loadMap('blood bank hospital');
+  }
+
+  function searchHospital(name) {
+    // Search by hospital name near user if we have coords
+    const query = userLat
+      ? `${name} near ${userLat},${userLng}`
+      : name;
+    loadMap(query);
+    document.getElementById('custom-search').value = name;
+    // Scroll to map
+    document.getElementById('map-iframe').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function searchCustom() {
+    const val = document.getElementById('custom-search').value.trim();
+    if (!val) return;
+    const query = userLat ? `${val} near ${userLat},${userLng}` : val;
+    loadMap(query);
+  }
+</script>
+
+{% endblock %}
